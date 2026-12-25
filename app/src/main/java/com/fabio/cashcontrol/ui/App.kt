@@ -5,74 +5,98 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.fabio.cashcontrol.domain.TxType
-import com.fabio.cashcontrol.ui.theme.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fabio.cashcontrol.domain.TxType
+import com.fabio.cashcontrol.ui.components.IconCircle
+import com.fabio.cashcontrol.ui.form.TransactionForm
 import com.fabio.cashcontrol.ui.screens.*
+import com.fabio.cashcontrol.ui.theme.*
 import java.time.YearMonth
 
-private enum class Tab(val label: String) { HOME("Início"), HISTORY("Extrato"), CARDS("Cartões"), MORE("Mais") }
-
-/** Estrutura principal: abas embaixo, botão "+" e o formulário por cima. */
+/** Estrutura principal: abas embaixo, botão "+", telas internas e o formulário por cima. */
 @Composable
 fun App(viewModel: AppViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var tab by rememberSaveable { mutableStateOf(MainTab.HOME) }
     var month by remember { mutableStateOf(YearMonth.now()) }
     var draft by remember { mutableStateOf<Draft?>(null) }
-
-    draft?.let { current ->
-        BackHandler { draft = null }
-        TransactionForm(current, state, viewModel, onClose = { draft = null })
-        return
-    }
-
-    BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
-
+    var stack by remember { mutableStateOf(listOf<Screen>()) }
     var expanded by remember { mutableStateOf(false) }
+
+    val nav = remember {
+        Nav(
+            push = { stack = stack + it },
+            back = { stack = stack.dropLast(1) },
+            tab = { tab = it; stack = emptyList() },
+            form = { draft = it }
+        )
+    }
+    val onMonth: (YearMonth) -> Unit = { month = it }
+
+    // O último BackHandler ativo é o que vale
+    BackHandler(enabled = tab != MainTab.HOME) { tab = MainTab.HOME }
+    BackHandler(enabled = stack.isNotEmpty()) { nav.back() }
     BackHandler(enabled = expanded) { expanded = false }
 
-    Scaffold(bottomBar = { BottomBar(tab, expanded, { tab = it; expanded = false }, { expanded = !expanded }) }) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
-            val open: (Draft) -> Unit = { draft = it }
-            when (tab) {
-                Tab.HOME -> HomeScreen(state, viewModel, month, { month = it }, open)
-                Tab.HISTORY -> HistoryScreen(state, month, { month = it }, open)
-                Tab.CARDS -> CardsScreen(state, viewModel, open)
-                Tab.MORE -> MoreScreen(state, viewModel)
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(bottomBar = {
+            if (stack.isEmpty()) {
+                BottomBar(tab, expanded, { tab = it; expanded = false }, { expanded = !expanded })
             }
-            if (expanded) AddMenu(onClose = { expanded = false }) { type ->
-                expanded = false
-                draft = Draft(type = type)
+        }) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                when (val screen = stack.lastOrNull()) {
+                    null -> when (tab) {
+                        MainTab.HOME -> HomeScreen(state, viewModel, month, onMonth, nav)
+                        MainTab.STATEMENT -> StatementScreen(state, month, onMonth, nav)
+                        MainTab.CARDS -> CardsScreen(state, viewModel, month, onMonth, nav)
+                        MainTab.MORE -> MoreScreen(state, viewModel, nav)
+                    }
+                    is Screen.Flow -> FlowScreen(screen.type, state, viewModel, month, onMonth, nav)
+                    Screen.Categories -> CategoriesScreen(state, viewModel, month, onMonth, nav)
+                    is Screen.CategoryDetail -> CategoryDetailScreen(screen.id, state, viewModel, month, onMonth, nav)
+                    is Screen.CardDetail -> CardDetailScreen(screen.id, state, viewModel, month, onMonth, nav)
+                    Screen.People -> PeopleScreen(state, viewModel, nav)
+                    is Screen.PersonDetail -> PersonDetailScreen(screen.id, state, viewModel, month, onMonth, nav)
+                    Screen.Accounts -> AccountsScreen(state, viewModel, nav)
+                    Screen.Recurring -> RecurringScreen(state, viewModel, nav)
+                }
+                if (expanded && stack.isEmpty()) AddMenu(onClose = { expanded = false }) {
+                    expanded = false
+                    draft = it
+                }
             }
+        }
+
+        // O formulário fica por cima, sem perder a posição da tela de baixo
+        draft?.let { current ->
+            BackHandler { draft = null }
+            TransactionForm(current, state, viewModel, onClose = { draft = null })
         }
     }
 }
 
 /** Duas abas de cada lado e o botão "+" roxo no meio. */
 @Composable
-private fun BottomBar(tab: Tab, expanded: Boolean, select: (Tab) -> Unit, toggle: () -> Unit) {
+private fun BottomBar(tab: MainTab, expanded: Boolean, select: (MainTab) -> Unit, toggle: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
             .navigationBarsPadding().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Tab.entries.forEachIndexed { index, item ->
+        MainTab.entries.forEachIndexed { index, item ->
             if (index == 2) {
                 Box(
                     Modifier.size(56.dp).clip(CircleShape).background(PurpleGradient).clickable(onClick = toggle),
@@ -82,10 +106,10 @@ private fun BottomBar(tab: Tab, expanded: Boolean, select: (Tab) -> Unit, toggle
                 }
             }
             val icon = when (item) {
-                Tab.HOME -> Icons.Default.Home
-                Tab.HISTORY -> Icons.AutoMirrored.Filled.List
-                Tab.CARDS -> Icons.Default.CreditCard
-                Tab.MORE -> Icons.Default.MoreHoriz
+                MainTab.HOME -> Icons.Default.Home
+                MainTab.STATEMENT -> Icons.AutoMirrored.Filled.ListAlt
+                MainTab.CARDS -> Icons.Default.CreditCard
+                MainTab.MORE -> Icons.Default.MoreHoriz
             }
             val color = if (tab == item) Purple else Gray
             Column(
@@ -101,26 +125,41 @@ private fun BottomBar(tab: Tab, expanded: Boolean, select: (Tab) -> Unit, toggle
 
 /** Opções que aparecem sobre a tela ao tocar no "+". */
 @Composable
-private fun AddMenu(onClose: () -> Unit, add: (TxType) -> Unit) {
+private fun AddMenu(onClose: () -> Unit, add: (Draft) -> Unit) {
     Column(
         Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background.copy(alpha = 0.95f))
             .clickable(onClick = onClose)
-            .padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.Bottom),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        AddOption("Receita", IncomeColor) { add(TxType.INCOME) }
-        AddOption("Despesa", ExpenseColor) { add(TxType.EXPENSE) }
-        AddOption("Transferência", Purple) { add(TxType.TRANSFER) }
+        Row(Modifier.fillMaxWidth()) {
+            AddOption("Receita", Icons.Default.ArrowDownward, IncomeColor) { add(Draft(type = TxType.INCOME)) }
+            AddOption("Despesa", Icons.Default.ArrowUpward, ExpenseColor) { add(Draft(type = TxType.EXPENSE)) }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            AddOption("Despesa no cartão", Icons.Default.CreditCard, Color(0xFF4CC3FF)) {
+                add(Draft(type = TxType.EXPENSE, onCard = true))
+            }
+            AddOption("Transferência", Icons.Default.SwapHoriz, Purple) { add(Draft(type = TxType.TRANSFER)) }
+        }
     }
 }
 
 @Composable
-private fun AddOption(label: String, color: Color, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
-        modifier = Modifier.fillMaxWidth().height(56.dp)
-    ) { Text(label) }
+private fun RowScope.AddOption(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Column(
+        Modifier.weight(1f).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        IconCircle(icon, color, 72.dp)
+        Text(label, style = MaterialTheme.typography.labelLarge)
+    }
 }

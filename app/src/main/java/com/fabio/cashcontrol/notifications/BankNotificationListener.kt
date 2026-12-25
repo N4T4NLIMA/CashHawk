@@ -4,7 +4,7 @@ import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.fabio.cashcontrol.CashHawkApp
-import com.fabio.cashcontrol.domain.KNOWN_BANKS
+import com.fabio.cashcontrol.domain.bankByPackage
 import com.fabio.cashcontrol.domain.Suggestion
 import com.fabio.cashcontrol.domain.parseNotification
 import kotlinx.coroutines.launch
@@ -29,7 +29,7 @@ class BankNotificationListener : NotificationListenerService() {
 
         val app = application as CashHawkApp
         app.scope.launch {
-            val bank = KNOWN_BANKS[pkg]
+            val bank = bankByPackage(pkg)
             // App desconhecido: guarda só o nome do pacote e espera o usuário ativar
             if (bank == null && !app.settings.isEnabled(pkg)) {
                 app.settings.markSeen(pkg)
@@ -37,7 +37,8 @@ class BankNotificationListener : NotificationListenerService() {
             }
             app.repository.addSuggestion(
                 Suggestion(
-                    bank = bank ?: appLabel(pkg),
+                    bank = bank?.name ?: appLabel(pkg),
+                    bankKey = bank?.key,
                     rawText = "$title\n$text",
                     description = parsed.description,
                     amountCents = parsed.amountCents,

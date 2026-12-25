@@ -2,6 +2,29 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Permite mostrar o ícone oficial dos apps de banco instalados -->
+    <queries>
+        <package android:name="com.nu.production" />
+        <package android:name="br.com.intermedium" />
+        <package android:name="com.bradesco" />
+        <package android:name="br.com.bradesco.cartoes" />
+        <package android:name="com.itau" />
+        <package android:name="com.itaucard.android" />
+        <package android:name="com.santander.app" />
+        <package android:name="br.com.bb.android" />
+        <package android:name="br.com.gabba.Caixa" />
+        <package android:name="br.gov.caixa.tem" />
+        <package android:name="com.c6bank.app" />
+        <package android:name="com.btg.pactual.banking" />
+        <package android:name="com.picpay" />
+        <package android:name="com.mercadopago.wallet" />
+        <package android:name="br.com.uol.ps.myaccount" />
+        <package android:name="br.com.neon" />
+        <package android:name="br.com.bradesco.next" />
+        <package android:name="br.com.sicoobnet" />
+        <package android:name="br.com.sicredimobi.smart" />
+    </queries>
+
     <application
         android:name=".CashHawkApp"
         android:allowBackup="true"
@@ -25,7 +48,7 @@
             </intent-filter>
         </activity>
 
-        <!-- ✅ Provider para exportar arquivos CSV -->
+        <!-- Provider para exportar arquivos CSV -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.provider"

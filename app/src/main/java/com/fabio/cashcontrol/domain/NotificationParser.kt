@@ -5,27 +5,6 @@ package com.fabio.cashcontrol.domain
  * Regra de ouro: na dúvida, ignora. É melhor lançar à mão do que sugerir algo errado.
  */
 
-/** Apps monitorados por padrão: pacote Android -> nome do banco. */
-val KNOWN_BANKS = mapOf(
-    "com.nu.production" to "Nubank",
-    "br.com.intermedium" to "Inter",
-    "com.itau" to "Itaú",
-    "com.itaucard.android" to "Itaú Cartões",
-    "com.bradesco" to "Bradesco",
-    "br.com.bradesco.cartoes" to "Bradesco Cartões",
-    "br.com.bradesco.next" to "Next",
-    "com.santander.app" to "Santander",
-    "br.com.bb.android" to "Banco do Brasil",
-    "br.com.gabba.Caixa" to "Caixa",
-    "br.gov.caixa.tem" to "Caixa Tem",
-    "com.c6bank.app" to "C6 Bank",
-    "com.picpay" to "PicPay",
-    "com.mercadopago.wallet" to "Mercado Pago",
-    "br.com.uol.ps.myaccount" to "PagBank",
-    "br.com.neon" to "Neon",
-    "com.btg.pactual.banking" to "BTG"
-)
-
 data class Parsed(
     val description: String,
     val amountCents: Long,
